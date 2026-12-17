@@ -1,0 +1,295 @@
+\documentclass[conference]{IEEEtran}
+
+% Idioma, codificación y tipografía
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-noshorthands,es-tabla]{babel}
+\usepackage{microtype}
+
+% Matemáticas, tablas y figuras
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{flafter}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{cite}
+\usepackage{flushend}
+\PassOptionsToPackage{hyphens}{url}
+\usepackage[hidelinks]{hyperref}
+\def\UrlBreaks{\do\/\do-\do_}
+
+% Rutas de búsqueda de figuras (compatible con reporte/ en el repo y Overleaf plano)
+\graphicspath{{../Resultados_ProyectoFinal/Figuras_300dpi/}{./}}
+
+% Espaciado compacto estándar para ceñirse estrictamente al límite de 5 páginas IEEE
+\setlength{\textfloatsep}{6pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{7pt plus 2pt minus 2pt}
+\setlength{\intextsep}{5pt plus 2pt minus 2pt}
+\setlength{\abovecaptionskip}{2.5pt}
+\setlength{\belowcaptionskip}{1.5pt}
+
+\AtBeginDocument{\providecommand{\IEEEkeywordsname}{Index Terms}\renewcommand{\IEEEkeywordsname}{Palabras clave}}
+
+\begin{document}
+
+\title{Medición Diferencial de Fotopletismografía (Dual-PPG) y Estimación No Invasiva de Presión Arterial mediante Desacoplo Hemodinámico}
+
+\author{\IEEEauthorblockN{Aleixs Carbonell Montaño}
+\IEEEauthorblockA{Facultad de Instrumentación Electrónica, Universidad Veracruzana\\
+Tópicos Avanzados de IIE II: Instrumentación Biomédica (NRC: 16527) --- Docente: Dr. Pablo Samuel Luna Lozano\\
+Xalapa, Veracruz, México --- Correo: zs23013971@estudiantes.uv.mx}}
+
+\maketitle
+
+\begin{abstract}
+La estimación no invasiva de la presión arterial basada en el Tiempo de Llegada del Pulso ($\mathrm{PAT} = \mathrm{PEP} + \mathrm{PTT}$) está limitada por la variabilidad del Periodo de Pre-Eyección ($\mathrm{PEP}$), sensible a cambios de precarga y contractilidad independientes de la rigidez arterial. Se implementó un sistema autónomo alimentado por batería (ESP32 + AD8232 a $1000\,\mathrm{Hz}$ + doble MAX30102 en buses $\mathrm{I}^2\mathrm{C}$ independientes a $400\,\mathrm{Hz}$ por interrupción física) para adquirir simultáneamente ECG Derivación~I y fotopletismografía diferencial en el lóbulo de la oreja derecha ($\mathrm{PPG}_{\mathrm{prox}}$) y la falange distal del dedo índice derecho ($\mathrm{PPG}_{\mathrm{dist}}$) en $N = 6$ adultos jóvenes sanos (3 mujeres, 3 hombres) bajo tres etapas: reposo (E1), elevación pasiva de piernas (E2) y prensión manual isométrica (E3), frente a un esfigmomanómetro oscilométrico OMRON. El procesamiento en MATLAB (reconstrucción \textit{spline} sin ZOH, control espectral Welch, filtrado Butterworth de 4.\textsuperscript{o} orden fase cero y detección fiducial por $\arg\max(d\mathrm{PPG}/dt)$ con rechazo trazable de artefactos) aceptó $18/18$ registros ($\mathrm{SNR}_{\mathrm{PPG}} \in [30.15,\,49.77]\,\mathrm{dB} \ge 12\,\mathrm{dB}$) y retuvo $808/868$ latidos ($93.1\% \pm 5.7\%$). Durante E2 se verificó el desacoplo de $\mathrm{PEP}$: $\mathrm{PAT}_{\mathrm{oreja}}$ disminuyó significativamente en los 6 sujetos ($-5.69 \pm 4.12\,\mathrm{ms}$, $p = 0.0195$), mientras que $\Delta\mathrm{PTT}_{\mathrm{dual}}$ ($+8.09 \pm 14.45\,\mathrm{ms}$, $p = 0.2286$), $\mathrm{SBP}$ ($p = 0.2834$) y $\mathrm{DBP}$ ($p = 0.7558$) permanecieron estables. Al evaluar los ocho modelos OLS (lineal y logarítmico para SBP y DBP con $\Delta\mathrm{PTT}_{\mathrm{dual}}$ vs. $\mathrm{PAT}_{\mathrm{dedo}}$), la calibración individual ($M = 3$) alcanzó $\mathrm{RMSE}$ de $1.26\text{--}1.31\,\mathrm{mmHg}$ (SBP) y $2.38\text{--}3.18\,\mathrm{mmHg}$ (DBP), mientras el ajuste grupal ($M = 18$) elevó el error a $7.56\text{--}8.50\,\mathrm{mmHg}$ ($R^2 \le 0.208$, $p > 0.05$), confirmando la necesidad de calibración personalizada.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Fotopletismografía diferencial (Dual-PPG), tiempo de tránsito del pulso ($\Delta\mathrm{PTT}$), desacoplo de PEP, velocidad de onda de pulso (PWV), presión arterial no invasiva.
+\end{IEEEkeywords}
+
+\section{Introducción}
+
+El monitoreo continuo y no invasivo de la presión arterial sistólica (SBP) y diastólica (DBP) sin manguito oclusivo constituye uno de los retos centrales de la instrumentación biomédica~\cite{webster2010,khandpur2014}. Hemodinámicamente, la eyección ventricular genera una onda de deformación elástica que se propaga a lo largo del árbol arterial a una velocidad de onda de pulso ($\mathrm{PWV} \approx 4\text{--}12\,\mathrm{m/s}$), muy superior al desplazamiento de la masa sanguínea ($\bar{v} < 0.3\,\mathrm{m/s}$)~\cite{webster2010}. Mediante la relación de Moens--Korteweg y el modelo exponencial de Hughes entre rigidez elástica y presión transmural, un incremento de presión arterial reduce el Tiempo de Tránsito del Pulso ($\mathrm{PTT}$)~\cite{mukkamala2015}.
+
+El esquema convencional ECG~+~PPG mide el Tiempo de Llegada del Pulso ($\mathrm{PAT}$) desde el pico~R hasta el pie de onda periférico:
+\begin{equation}
+\mathrm{PAT} = \mathrm{PEP} + \mathrm{PTT},
+\label{eq:pat}
+\end{equation}
+donde el Periodo de Pre-Eyección ($\mathrm{PEP}$) corresponde al retardo electromecánico isovolumétrico previo a la apertura aórtica~\cite{mukkamala2015}. Dado que el $\mathrm{PEP}$ varía con la precarga (retorno venoso) y la contractilidad de forma independiente al tono vasomotor arterial, introduce un error sistemático variable latido a latido en los estimadores basados en $\mathrm{PAT}$.
+
+La fotopletismografía diferencial en dos sitios (Dual-PPG) ---uno proximal en el lóbulo de la oreja ($\mathrm{PPG}_{\mathrm{prox}}$) y otro distal en el dedo índice ($\mathrm{PPG}_{\mathrm{dist}}$)--- cancela el $\mathrm{PEP}$ en modo común:
+\begin{align}
+\Delta\mathrm{PTT}_{\mathrm{dual}} &= \mathrm{PAT}_{\mathrm{dedo}} - \mathrm{PAT}_{\mathrm{oreja}} \nonumber \\
+&= (\mathrm{PEP} + \mathrm{PTT}_{\mathrm{dedo}}) - (\mathrm{PEP} + \mathrm{PTT}_{\mathrm{oreja}}) \nonumber \\
+&= t_{\mathrm{PPG,dist}} - t_{\mathrm{PPG,prox}}.
+\label{eq:dptt}
+\end{align}
+Así se aísla el tránsito vascular neto sobre la distancia diferencial $\Delta L = \Delta L_{\mathrm{brazo}} - \Delta L_{\mathrm{oreja}}$ y se obtiene $\mathrm{PWV}_{\mathrm{dual}} = \Delta L / \Delta\mathrm{PTT}_{\mathrm{dual}}$.
+
+Este trabajo implementa un sistema autónomo $\mathrm{ECG} + \mathrm{PPG}_{\mathrm{oreja}} + \mathrm{PPG}_{\mathrm{dedo}}$ en ESP32, evalúa experimentalmente el desacoplo de $\mathrm{PEP}$ ante elevación pasiva de piernas y prensión manual isométrica en $N = 6$ voluntarios, y compara ocho modelos de regresión por mínimos cuadrados ordinarios (OLS) para SBP y DBP usando $\Delta\mathrm{PTT}_{\mathrm{dual}}$ frente a $\mathrm{PAT}_{\mathrm{dedo}}$. Todo el paquete reproducible (datos crudos, firmware y scripts) está publicado en GitHub~\cite{repo_acm}.
+
+\section{Metodología}
+
+\subsection{Arquitectura de Hardware y Adquisición Autónoma}
+Para garantizar aislamiento galvánico y minimizar el acoplamiento de red de $60\,\mathrm{Hz}$~\cite{pallas2006,franco1998}, la computadora portátil operó estrictamente con batería. El sistema integra un ESP32~\cite{esp32_ds} controlado por \texttt{Firmware\_DualPPG\_P2.ino}~\cite{repo_acm} con tres canales síncronos:
+\begin{itemize}
+    \item \textbf{Canal ECG (AD8232~\cite{ad8232_ds}):} Derivación~I a $3.3\,\mathrm{V}$ (muñeca izquierda $+$, muñeca derecha $-$, tobillo derecho referencia), conectado a \texttt{GPIO~34} (ADC1 de 12~bits) y muestreado a $f_{s,\mathrm{ECG}} = 1000\,\mathrm{Hz}$ mediante temporizador hardware (\texttt{hw\_timer\_t}) sin retardos bloqueantes.
+    \item \textbf{Canales Dual-PPG (2$\times$ MAX30102~\cite{max30102_ds}):} buses $\mathrm{I}^2\mathrm{C}$ independientes a $400\,\mathrm{kHz}$ con \textit{watchdog} de bus: sensor proximal en oreja derecha (\texttt{Wire}: SDA~21, SCL~22, \texttt{INT1}~27) y distal en dedo índice derecho (\texttt{Wire1}: SDA~18, SCL~19, \texttt{INT2}~26), cubiertos con material opaco. Configuración idéntica: modo $\mathrm{SpO}_2$ (IR $880\,\mathrm{nm}$), \texttt{SAMPLE\_AVG}~=~1, \texttt{SPO2\_SR}~=~400~Hz ($T_s = 2.5\,\mathrm{ms}$), \texttt{LED\_PW}~=~411~$\mu\mathrm{s}$ (18~bits) y lectura por interrupción física \texttt{INT}.
+    \item \textbf{Referencia hemodinámica:} esfigmomanómetro oscilométrico digital OMRON Intellisense en brazo izquierdo (contralateral a los sensores ópticos).
+\end{itemize}
+Las tramas seriales (\texttt{Tiempo\_us, Etapa, ECG, PPG\_OREJA\_IR, PPG\_DEDO\_IR}) se capturaron a $460\,800\,\mathrm{baudios}$ mediante \texttt{guardar\_ProyectoFinal.m}, almacenando $\approx 500\,000$ filas por voluntario (\texttt{P2\_ACM\_SUJ01.csv}--\texttt{SUJ06.csv}) con cero pérdidas TX/RX.
+
+\subsection{Cohorte Experimental y Protocolo Hemodinámico}
+Participaron $N = 6$ adultos jóvenes sanos con balance de sexo (3 mujeres, 3 hombres; edad $21.67 \pm 1.63\,\text{años}$, rango $21\text{--}25$; estatura $174.67 \pm 11.00\,\mathrm{cm}$; peso $73.33 \pm 15.59\,\mathrm{kg}$). Las distancias vasculares medidas desde la horquilla esternal ($\Delta L_{\mathrm{brazo}} = 86.75 \pm 6.29\,\mathrm{cm}$, $\Delta L_{\mathrm{oreja}} = 19.50 \pm 2.26\,\mathrm{cm}$, $\Delta L = 0.672 \pm 0.041\,\mathrm{m}$) y las lecturas OMRON se consolidaron en \texttt{Bitacora\_P2\_Sujetos.csv}. Las cartas de consentimiento informado firmadas permanecen en resguardo local fuera del repositorio público.
+
+Con el sujeto sentado y el brazo derecho inmóvil a la altura del corazón, cada registro continuo de $500\,\mathrm{s}$ ejecutó cinco fases mediante comandos seriales sin detener el flujo óptico: (i)~\texttt{Etapa~0} ($60\,\mathrm{s}$, reposo inicial tras \texttt{'S'}); (ii)~\texttt{Etapa~1} ($120\,\mathrm{s}$, línea base en reposo; OMRON en $t = 80\,\mathrm{s}$); (iii)~\texttt{Etapa~2} ($140\,\mathrm{s}$, elevación pasiva de piernas a $45^\circ\text{--}90^\circ$: $20\,\mathrm{s}$ de estabilización postural + $120\,\mathrm{s}$ efectivos; OMRON en últimos $40\,\mathrm{s}$); (iv)~\texttt{Etapa~0} ($60\,\mathrm{s}$, recuperación con pies en el suelo); y (v)~\texttt{Etapa~3} ($120\,\mathrm{s}$, prensión manual isométrica con mano izquierda durante $75\,\mathrm{s}$ a esfuerzo $5\text{--}6/10$ Borg CR-10 + $45\,\mathrm{s}$ post-esfuerzo con disparo inmediato del OMRON y cierre con \texttt{'X'}).
+
+\subsection{Procesamiento Digital y Modelado Cuantitativo en MATLAB}
+El análisis en lote se ejecutó en MATLAB R2024a con \texttt{procesamiento\_lote\_proyecto\_final.m}~\cite{repo_acm} en cuatro pasos:
+
+\subsubsection{Reconstrucción sin ZOH y Control de Calidad (SNR)}
+Para eliminar la retención de orden cero (ZOH) generada al imprimir muestras ópticas de $400\,\mathrm{Hz}$ en tramas de $1000\,\mathrm{Hz}$, se extrajeron las actualizaciones reales de cada PPG (\texttt{idx = [true; diff(PPG) \textasciitilde= 0]}) e interpolaron por \textit{spline} cúbico a $f_s = 1000\,\mathrm{Hz}$ (\texttt{pchip} en ECG, \texttt{nearest} en \texttt{Etapa}). Tras descartar los primeros $20\,\mathrm{s}$ posturales en E2, se estimó la PSD por Welch (Hanning $4\,\mathrm{s}$, traslape $50\%$) para calcular:
+\begin{equation}
+\mathrm{SNR}_{\mathrm{dB}} = 10\log_{10}\!\left(\frac{\int_{f_1}^{f_2} P_{xx}(f)\,df}{\int_{f_3}^{f_4} P_{xx}(f)\,df}\right),
+\label{eq:snr}
+\end{equation}
+en bandas $[0.5,\,12]$ vs. $[15,\,35]\,\mathrm{Hz}$ para PPG (aceptación $\mathrm{SNR} \ge 12\,\mathrm{dB}$) y $[0.5,\,35]$ vs. $[40,\,100]\,\mathrm{Hz}$ para ECG.
+
+\subsubsection{Filtrado Fase Cero, Detección Fiducial y Rechazo Trazable}
+Los canales IR reflectivos se invirtieron ($-\mathrm{PPG}$) para que el frente sistólico tenga pendiente positiva. Se aplicó un filtro Butterworth pasa-banda de 4.\textsuperscript{o} orden en SOS con fase cero (\texttt{filtfilt}): $0.5\text{--}15\,\mathrm{Hz}$ en PPG y $0.5\text{--}35\,\mathrm{Hz}$ en ECG (atenuación de $-38.8\,\mathrm{dB}$ a $60\,\mathrm{Hz}$). En los últimos $40\,\mathrm{s}$ de cada etapa se detectaron picos~R estrictamente positivos ($t_R[n]$, refractario $380\,\mathrm{ms}$, evitando ondas~S profundas) y los pies de onda proximal y distal por derivada máxima~\cite{akay2006}:
+\begin{align}
+t_{\mathrm{PPG,prox}}[n] &= \arg\max\!\left(\frac{d\mathrm{PPG}_{\mathrm{prox}}}{dt}\right), \nonumber\\
+t_{\mathrm{PPG,dist}}[n] &= \arg\max\!\left(\frac{d\mathrm{PPG}_{\mathrm{dist}}}{dt}\right).
+\label{eq:fid}
+\end{align}
+Se implementó un rechazo trazable de latidos afectados por saturación puntual de ECG ($\ge 4090$ o $\le 5$), límites fisiológicos ($\Delta\mathrm{PTT} \notin (25,\,220)\,\mathrm{ms}$) o atípicos por desviación absoluta mediana ($\lvert v - \tilde{v}\rvert > 3.5\,\sigma_r$, con $\sigma_r = \max(1.4826\,\mathrm{MAD},\,3.0\,\mathrm{ms})$).
+
+\subsubsection{Métricas Hemodinámicas y Desacoplo de PEP}
+En los últimos $40\,\mathrm{s}$ de E1, E2 y E3 se calcularon latido a latido $\mathrm{PAT}_{\mathrm{oreja}}[n]$, $\mathrm{PAT}_{\mathrm{dedo}}[n]$, $\Delta\mathrm{PTT}_{\mathrm{dual}}[n]$ conforme a~\eqref{eq:dptt} y $\mathrm{PWV}_{\mathrm{dual}}[n] = \Delta L / \Delta\mathrm{PTT}_{\mathrm{dual}}[n]$, evaluando $\mathrm{E2} - \mathrm{E1}$ y $\mathrm{E3} - \mathrm{E1}$ ($N = 6$) con pruebas $t$ pareadas bilaterales ($\alpha = 0.05$).
+
+\subsubsection{Modelos de Regresión OLS (SBP y DBP)}
+Con predictores en milisegundos ($\mathrm{ms}$), se ajustaron por OLS ocho modelos ---individuales ($M = 3$) y grupales ($N = 6$, $M = 18$)--- contrastando $x_1 = \Delta\mathrm{PTT}_{\mathrm{dual}}$ frente a $x_2 = \mathrm{PAT}_{\mathrm{dedo}}$ en forma lineal y logarítmica:
+\begin{align}
+\widehat{\mathrm{SBP}} &= a_1 x_1 + b_1, & \widehat{\mathrm{SBP}}_{\log} &= a_2\ln(x_1) + b_2, \nonumber\\
+\widehat{\mathrm{DBP}} &= c_1 x_1 + d_1, & \widehat{\mathrm{DBP}}_{\log} &= c_2\ln(x_1) + d_2, \nonumber\\
+\widehat{\mathrm{SBP}}_{\mathrm{PAT}} &= a_3 x_2 + b_3, & \widehat{\mathrm{SBP}}_{\mathrm{PAT},\log} &= a_4\ln(x_2) + b_4, \nonumber\\
+\widehat{\mathrm{DBP}}_{\mathrm{PAT}} &= c_3 x_2 + d_3, & \widehat{\mathrm{DBP}}_{\mathrm{PAT},\log} &= c_4\ln(x_2) + d_4.
+\label{eq:ols8}
+\end{align}
+El desempeño frente al OMRON se evaluó mediante $R^2$ y $\mathrm{RMSE} = \sqrt{\frac{1}{M}\sum_{i=1}^{M}(y_i - \hat{y}_i)^2}$ ($\mathrm{mmHg}$).
+
+\section{Resultados}
+
+\subsection{Integridad Digital, Calidad Espectral (SNR) y Detección Fiducial}
+Los seis registros presentaron $f_{s,\mathrm{ECG}} \in [999.999986,\,1000.000006]\,\mathrm{Hz}$, frecuencias ópticas efectivas de $385.5\text{--}391.3\,\mathrm{Hz}$ y niveles DC estables ($50.6\%\text{--}76.3\%$). La Tabla~\ref{tab:calidad} y la Fig.~\ref{fig:snr} detallan la antropometría diferencial, la SNR por etapa y la retención de latidos. Los $18/18$ segmentos fueron \textbf{ACEPTADOS} al superar holgadamente el umbral de $12\,\mathrm{dB}$ ($\mathrm{SNR}_{\mathrm{oreja}} \in [31.71,\,45.02]\,\mathrm{dB}$; $\mathrm{SNR}_{\mathrm{dedo}} \in [30.15,\,49.77]\,\mathrm{dB}$), reteniendo $808/868$ latidos ($93.1\% \pm 5.7\%$, mínimo $77.5\%$ en \texttt{SUJ04-E1}). En \texttt{SUJ02}, el ECG crudo registró interferencia de $60\,\mathrm{Hz}$ ($24.05\%$ de la potencia en E2 y $66.64\%$ en E3, $\mathrm{SNR}_{\mathrm{ECG}} = -3.17\,\mathrm{dB}$, visible en la Fig.~\ref{fig:snr}), suprimida por el filtro $0.5\text{--}35\,\mathrm{Hz}$ con retención del $89.3\%\text{--}94.2\%$. La Fig.~\ref{fig:senales} presenta la detección fiducial en el sujeto más limpio seleccionado automáticamente (\texttt{P2\_ACM\_SUJ06}, E1, $\Delta\mathrm{PTT} = 75\,\mathrm{ms}$).
+
+\begin{table}[!tb]
+\centering
+\caption{Antropometría ($\Delta L$), SNR Welch (media [mín.] en E1--E3) y retención de latidos ($N = 6$; $18/18$ aceptados).}
+\label{tab:calidad}
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Sujeto} & \textbf{Sexo/Ed.} & $\boldsymbol{\Delta L}$ (m) & \textbf{Oreja (dB)} & \textbf{Dedo (dB)} & \textbf{ECG (dB)} & \textbf{Ret. (\%)} \\
+\midrule
+SUJ01 & F / 21 & 0.630 & 39.7 [38.3] & 34.9 [32.8] & 19.5 [17.8] & 98.7 \\
+SUJ02 & M / 25 & 0.710 & 41.1 [40.3] & 33.7 [32.0] & 4.7 [$-3.2$] & 91.6 \\
+SUJ03 & M / 21 & 0.725 & 39.4 [38.1] & 39.7 [37.5] & 25.2 [22.8] & 93.5 \\
+SUJ04 & M / 21 & 0.690 & 43.0 [39.7] & 48.3 [46.7] & 26.8 [24.1] & 89.1 \\
+SUJ05 & F / 21 & 0.650 & 34.1 [31.7] & 36.6 [35.6] & 16.9 [13.3] & 90.3 \\
+SUJ06 & F / 21 & 0.630 & 36.3 [35.3] & 31.2 [30.1] & 11.0 [9.2] & 95.7 \\
+\midrule
+\textbf{Global} & \textbf{3F/3M} & \textbf{0.672} & \textbf{38.9 [31.7]} & \textbf{37.4 [30.1]} & \textbf{17.4 [$-3.2$]} & \textbf{93.1} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!tb]
+\centering
+\includegraphics[width=0.92\columnwidth]{Fig1_Calidad_SNR_N6.png}
+\caption{Relación señal a ruido ($\mathrm{SNR}_{\mathrm{dB}}$) por sujeto en E1, E2 y E3 para ECG crudo, PPG oreja y PPG dedo respecto al umbral de $12\,\mathrm{dB}$.}
+\label{fig:snr}
+\end{figure}
+
+\begin{figure}[!tb]
+\centering
+\includegraphics[width=0.90\columnwidth]{Fig2_Senales_Fiduciales_Rep.png}
+\caption{Señales acondicionadas y detección fiducial en \texttt{P2\_ACM\_SUJ06} (E1): (a)~ECG filtrado ($0.5\text{--}35\,\mathrm{Hz}$) y picos~R; (b)~PPG invertidas ($0.5\text{--}15\,\mathrm{Hz}$) en oreja y dedo; (c)~derivada $d\mathrm{PPG}/dt$ y pies de onda ($\Delta\mathrm{PTT} = 75\,\mathrm{ms}$).}
+\label{fig:senales}
+\end{figure}
+
+\subsection{Evolución Hemodinámica por Etapa y Desacoplo de PEP}
+La Tabla~\ref{tab:etapas} detalla la evolución grupal ($\mu \pm \sigma$) y pruebas $t$ pareadas, y la Fig.~\ref{fig:pep} muestra las trayectorias individuales y el cambio $\mathrm{E2} - \mathrm{E1}$. Al elevar las piernas (E2 vs. E1), $\mathrm{PAT}_{\mathrm{oreja}}$ ---dominado por el $\mathrm{PEP}$--- disminuyó en los \textbf{6/6 sujetos} ($\Delta = -5.69 \pm 4.12\,\mathrm{ms}$, $t = -3.39$, $p = 0.0195$). En contraste, $\Delta\mathrm{PTT}_{\mathrm{dual}}$ ($+8.09 \pm 14.45\,\mathrm{ms}$, $p = 0.2286$), $\mathrm{SBP}$ ($p = 0.2834$) y $\mathrm{DBP}$ ($p = 0.7558$) no variaron significativamente. En la Fig.~\ref{fig:pep}(d), \texttt{SUJ04}--\texttt{SUJ06} ilustran nítidamente el desacoplo: $\mathrm{PAT}_{\mathrm{dedo}}$ cayó entre $-5.05$ y $-12.14\,\mathrm{ms}$, mientras $\Delta\mathrm{PTT}_{\mathrm{dual}}$ varió apenas entre $-3.64$ y $+0.92\,\mathrm{ms}$. En E3 (\textit{handgrip}), la DBP tendió al alza ($+4.50 \pm 6.02\,\mathrm{mmHg}$, $p = 0.1268$) con SBP media estable ($+0.50 \pm 6.09\,\mathrm{mmHg}$).
+
+\begin{table*}[!t]
+\centering
+\caption{Resumen hemodinámico por etapa ($N = 6$, media $\pm$ DE) y pruebas $t$ pareadas frente a reposo (E1).}
+\label{tab:etapas}
+\scriptsize
+\setlength{\tabcolsep}{4.6pt}
+\begin{tabular}{@{}lccccccccc@{}}
+\toprule
+\textbf{Variable} & \textbf{E1 (Reposo)} & \textbf{E2 (Piernas)} & \textbf{E3 (Handgrip)} & $\boldsymbol{\Delta_{\mathrm{E2-E1}}}$ & $\boldsymbol{t_{\mathrm{E2-E1}}}$ & $\boldsymbol{p_{\mathrm{E2-E1}}}$ & $\boldsymbol{\Delta_{\mathrm{E3-E1}}}$ & $\boldsymbol{t_{\mathrm{E3-E1}}}$ & $\boldsymbol{p_{\mathrm{E3-E1}}}$ \\
+\midrule
+$\mathrm{PAT}_{\mathrm{oreja}}$ (ms) & $191.28 \pm 6.66$ & $185.59 \pm 7.35$ & $185.25 \pm 10.60$ & $-5.69 \pm 4.12$ & $-3.39$ & \textbf{0.0195} & $-6.02 \pm 9.24$ & $-1.60$ & 0.1710 \\
+$\mathrm{PAT}_{\mathrm{dedo}}$ (ms)  & $257.16 \pm 22.22$ & $259.56 \pm 29.26$ & $260.17 \pm 24.68$ & $+2.40 \pm 17.16$ & $+0.34$ & 0.7459 & $+3.01 \pm 13.27$ & $+0.56$ & 0.6020 \\
+$\Delta\mathrm{PTT}_{\mathrm{dual}}$ (ms) & $65.88 \pm 18.22$ & $73.97 \pm 24.02$ & $74.92 \pm 25.37$ & $+8.09 \pm 14.45$ & $+1.37$ & 0.2286 & $+9.04 \pm 12.05$ & $+1.84$ & 0.1257 \\
+$\mathrm{PWV}_{\mathrm{dual}}$ (m/s) & $11.43 \pm 4.28$ & $10.20 \pm 3.66$ & $10.17 \pm 4.06$ & $-1.23 \pm 1.72$ & $-1.75$ & 0.1412 & $-1.25 \pm 1.47$ & $-2.08$ & 0.0919 \\
+$\mathrm{SBP}$ (mmHg) & $113.83 \pm 8.75$ & $111.00 \pm 10.84$ & $114.33 \pm 8.96$ & $-2.83 \pm 5.78$ & $-1.20$ & 0.2834 & $+0.50 \pm 6.09$ & $+0.20$ & 0.8486 \\
+$\mathrm{DBP}$ (mmHg) & $73.67 \pm 9.91$ & $72.67 \pm 8.14$ & $78.17 \pm 5.27$ & $-1.00 \pm 7.46$ & $-0.33$ & 0.7558 & $+4.50 \pm 6.02$ & $+1.83$ & 0.1268 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure}[!tb]
+\centering
+\includegraphics[width=0.90\columnwidth]{Fig3_Desacoplo_PEP_Etapas.png}
+\caption{Evolución por etapa ($N = 6$, trazo negro: media $\pm$ DE) de (a)~$\mathrm{PAT}_{\mathrm{dedo}}$, (b)~$\Delta\mathrm{PTT}_{\mathrm{dual}}$, (c)~$\mathrm{PWV}_{\mathrm{dual}}$ y (d)~contraste individual $\mathrm{E2} - \mathrm{E1}$ del desacoplo de $\mathrm{PEP}$.}
+\label{fig:pep}
+\end{figure}
+
+\subsection{Desempeño de los Ocho Modelos de Regresión OLS}
+La Tabla~\ref{tab:ols} resume los ocho modelos~\eqref{eq:ols8} en calibración individual ($M = 3$) y grupal ($M = 18$). Las Figs.~\ref{fig:disp} y~\ref{fig:res} muestran las dispersiones y residuales grupales ($y - y_{\mathrm{est}}$, bandas $\pm 1.96\,\mathrm{DE}$), y la Fig.~\ref{fig:rmse} compara el RMSE entre ambos enfoques.
+
+En el ajuste individual ($M = 3$), los errores fueron bajos: $\mathrm{RMSE} = 1.26\text{--}1.31\,\mathrm{mmHg}$ ($R^2 = 0.544\text{--}0.604$) en SBP y $2.38\text{--}3.18\,\mathrm{mmHg}$ ($R^2 = 0.425\text{--}0.505$) en DBP, destacando correlaciones inversas fuertes como \texttt{SUJ02} en SBP--$\Delta\mathrm{PTT}_{\mathrm{dual}}$ ($R^2 = 0.993$, $\mathrm{RMSE} = 0.43\,\mathrm{mmHg}$) y \texttt{SUJ01} en DBP--$\Delta\mathrm{PTT}_{\mathrm{dual}}$ ($R^2 = 0.832$, $\mathrm{RMSE} = 0.70\,\mathrm{mmHg}$). Al ajustar un modelo grupal único ($M = 18$), $R^2$ cayó a $0.019\text{--}0.208$ ($p \ge 0.057$) y el RMSE subió a $7.88\text{--}8.50\,\mathrm{mmHg}$ en SBP y $7.56\text{--}7.62\,\mathrm{mmHg}$ en DBP (bandas de residuales $\pm 15.3$ a $\pm 16.7\,\mathrm{mmHg}$, Fig.~\ref{fig:res}). Las diferencias entre modelos lineales y logarítmicos fueron marginales ($\le 0.24\,\mathrm{mmHg}$).
+
+\begin{table*}[!t]
+\centering
+\caption{Comparativa de los 8 modelos OLS ($\widehat{\mathrm{SBP}} = a_i x + b_i$; $\widehat{\mathrm{DBP}} = c_i x + d_i$; predictores en ms): Individual ($M = 3$) vs. Grupal ($N = 6$, $M = 18$).}
+\label{tab:ols}
+\scriptsize
+\setlength{\tabcolsep}{3.9pt}
+\begin{tabular}{@{}lccccccccc@{}}
+\toprule
+\textbf{Modelo} & \textbf{Símbolos} & \multicolumn{2}{c}{\textbf{Individual ($\boldsymbol{M=3}$, $\boldsymbol{\mu \pm \sigma}$)}} & \multicolumn{6}{c}{\textbf{Grupal Global ($\boldsymbol{N=6,\, M=18}$)}} \\
+\cmidrule(lr){3-4}\cmidrule(l){5-10}
+ & & $\boldsymbol{R^2}$ & \textbf{RMSE (mmHg)} & \textbf{Pendiente ($\boldsymbol{a_i, c_i}$)} & \textbf{SE} & \textbf{Intercepto ($\boldsymbol{b_i, d_i}$)} & $\boldsymbol{R^2}$ & \textbf{RMSE (mmHg)} & $\boldsymbol{p}$\textbf{-valor} \\
+\midrule
+M1: SBP Lin ($\Delta\mathrm{PTT}_{\mathrm{dual}}$) & $a_1,\, b_1$ & $0.546 \pm 0.374$ & $1.29 \pm 1.35$ & $+0.1500$ & $0.0977$ & $+102.31$ & 0.129 & 8.26 & 0.144 \\
+M2: SBP Log ($\Delta\mathrm{PTT}_{\mathrm{dual}}$) & $a_2,\, b_2$ & $0.544 \pm 0.375$ & $1.31 \pm 1.35$ & $+7.8828$ & $6.8019$ & $+79.76$  & 0.077 & 8.50 & 0.263 \\
+M3: SBP Lin ($\mathrm{PAT}_{\mathrm{dedo}}$)       & $a_3,\, b_3$ & $0.604 \pm 0.391$ & $1.26 \pm 1.24$ & $+0.1727$ & $0.0843$ & $+68.33$  & 0.208 & 7.88 & 0.057 \\
+M4: SBP Log ($\mathrm{PAT}_{\mathrm{dedo}}$)       & $a_4,\, b_4$ & $0.603 \pm 0.396$ & $1.26 \pm 1.25$ & $+42.8112$ & $22.4454$ & $-124.66$ & 0.185 & 7.99 & 0.075 \\
+\midrule
+M5: DBP Lin ($\Delta\mathrm{PTT}_{\mathrm{dual}}$) & $c_1,\, d_1$ & $0.425 \pm 0.414$ & $3.18 \pm 2.75$ & $-0.0596$ & $0.0896$ & $+79.10$  & 0.027 & 7.59 & 0.516 \\
+M6: DBP Log ($\Delta\mathrm{PTT}_{\mathrm{dual}}$) & $c_2,\, d_2$ & $0.429 \pm 0.417$ & $3.17 \pm 2.76$ & $-3.4319$ & $6.0909$ & $+89.33$  & 0.019 & 7.62 & 0.581 \\
+M7: DBP Lin ($\mathrm{PAT}_{\mathrm{dedo}}$)       & $c_3,\, d_3$ & $0.505 \pm 0.389$ & $2.38 \pm 2.30$ & $-0.0593$ & $0.0809$ & $+90.19$  & 0.032 & 7.56 & 0.474 \\
+M8: DBP Log ($\mathrm{PAT}_{\mathrm{dedo}}$)       & $c_4,\, d_4$ & $0.503 \pm 0.391$ & $2.39 \pm 2.32$ & $-13.8966$ & $21.3177$ & $+152.00$ & 0.026 & 7.59 & 0.524 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure}[!tb]
+\centering
+\includegraphics[width=0.89\columnwidth]{Fig4_Dispersion_OLS_Grupal.png}
+\caption{Dispersión y curvas OLS grupales ($N = 6$, $M = 18$, lineal y logarítmico) para SBP y DBP en función de $\Delta\mathrm{PTT}_{\mathrm{dual}}$ y $\mathrm{PAT}_{\mathrm{dedo}}$.}
+\label{fig:disp}
+\end{figure}
+
+\begin{figure}[!tb]
+\centering
+\includegraphics[width=0.89\columnwidth]{Fig5_Residuales_OLS_Grupal.png}
+\caption{Residuales grupales ($y - y_{\mathrm{est}}$ vs. presión predicha, $M = 18$) con límites $\pm 1.96\,\mathrm{DE}$ para los ocho modelos OLS.}
+\label{fig:res}
+\end{figure}
+
+\begin{figure}[!tb]
+\centering
+\includegraphics[width=0.89\columnwidth]{Fig6.png}
+\caption{Comparativa de RMSE entre calibración individual ($M = 3$, media $\pm$ DE en $N = 6$) y modelo grupal global ($M = 18$).}
+\label{fig:rmse}
+\end{figure}
+
+\section{Discusión}
+
+\subsection{Verificación Fisiológica del Desacoplo de PEP}
+El acortamiento estadísticamente significativo de $\mathrm{PAT}_{\mathrm{oreja}}$ durante la elevación pasiva de piernas ($-5.69 \pm 4.12\,\mathrm{ms}$, $p = 0.0195$) en los seis participantes confirma la modulación de precarga por el mecanismo de Frank--Starling: el aumento del retorno venoso eleva el volumen telediastólico y abrevia la contracción isovolumétrica ($\mathrm{PEP}$) sin incrementar la presión arterial ($\Delta\mathrm{SBP} = -2.83\,\mathrm{mmHg}$). En \texttt{SUJ04}--\texttt{SUJ06}, un estimador basado únicamente en $\mathrm{PAT}_{\mathrm{dedo}}$ interpretaría su caída de $-5.05$ a $-12.14\,\mathrm{ms}$ como hipertensión aparente, mientras la resta diferencial $\Delta\mathrm{PTT}_{\mathrm{dual}}$ suprimió eficazmente dicha deriva ($-3.64$ a $+0.92\,\mathrm{ms}$). En \texttt{SUJ03}, el incremento conjunto de $\mathrm{PAT}_{\mathrm{dedo}}$ ($+33.8\,\mathrm{ms}$) y $\Delta\mathrm{PTT}_{\mathrm{dual}}$ ($+36.3\,\mathrm{ms}$) en E2 coincide con una vasodilatación refleja barorreceptora acompañada por $-9\,\mathrm{mmHg}$ en DBP.
+
+\subsection{Calibración Individual frente a Modelo Grupal}
+La diferencia entre el error individual ($1.26\text{--}3.18\,\mathrm{mmHg}$) y el grupal ($7.56\text{--}8.50\,\mathrm{mmHg}$, Fig.~\ref{fig:rmse}) refleja tres fenómenos descritos en la literatura~\cite{mukkamala2015}: (1)~\textit{heterogeneidad elástica inter-sujeto} en espesor, diámetro y módulo basal $E_0$ que desplaza el intercepto de cada voluntario~\cite{webster2010}; (2)~\textit{estrecho rango tensional en jóvenes normotensos}, pues la variación total de SBP entre E1--E3 fue de apenas $1\text{--}2\,\mathrm{mmHg}$ en \texttt{SUJ03}--\texttt{SUJ05} (y $8\text{--}12\,\mathrm{mmHg}$ en \texttt{SUJ01}, \texttt{SUJ02} y \texttt{SUJ06}), comparable con la incertidumbre del esfigmomanómetro ($\pm 3\,\mathrm{mmHg}$) e insuficiente para separar formas lineales de logarítmicas; y (3)~\textit{sensibilidad al acoplamiento óptico en \texttt{SUJ02}}, quien presentó $\Delta\mathrm{PTT}_{\mathrm{dual}}$ cortos ($37.3\text{--}46.0\,\mathrm{ms}$, corroborados por correlación cruzada de $d\mathrm{PPG}/dt$ en $29\text{--}41\,\mathrm{ms}$) y una $\mathrm{PWV}_{\mathrm{dual}}$ aparente de $15.8\text{--}19.4\,\mathrm{m/s}$ (Fig.~\ref{fig:pep}(c)). Al excluir a \texttt{SUJ02}, el resto de la cohorte ($N = 5$) exhibe $\mathrm{PWV}_{\mathrm{dual}} = 9.84 \pm 2.00$, $9.07 \pm 2.70$ y $8.86 \pm 2.76\,\mathrm{m/s}$ en E1--E3, estrictamente dentro del rango fisiológico ($4\text{--}12\,\mathrm{m/s}$). La compresión capilar auricular y reflexión periférica temprana desplazan los puntos de \texttt{SUJ02} al extremo izquierdo de la Fig.~\ref{fig:disp}(a)--(b), inclinando positivamente la pendiente grupal de SBP ($a_1 > 0$) aun cuando su ajuste individual fue inverso casi ideal ($a_1 = -1.34\,\mathrm{mmHg/ms}$, $R^2 = 0.993$).
+
+\subsection{Consideraciones Metrológicas y Fuentes de Incertidumbre}
+El control cruzado de frecuencia cardíaca (OMRON vs. ECG en últimos $40\,\mathrm{s}$) concordó dentro de $\pm 3.7\,\mathrm{lpm}$ en $17/18$ tomas. La única discrepancia ocurrió en \texttt{SUJ02} Etapa~3, donde el OMRON registró $110/77\,\mathrm{mmHg}$ y $94\,\mathrm{lpm}$ con indicador de latido irregular frente a $84.5\,\mathrm{lpm}$ promedio en ECG. La inspección del ECG crudo confirmó un origen fisiológico auténtico: una ráfaga post-\textit{handgrip} ($93\text{--}100\,\mathrm{lpm}$) seguida de un rebote vagal brusco a $65.3\,\mathrm{lpm}$ ($+30.7\%$ en RR en $t_{\mathrm{E3}} = 84.5\,\mathrm{s}$). Esto evidencia la \textit{no estacionariedad hemodinámica transitoria} durante los $35\text{--}40\,\mathrm{s}$ de desinflado oscilométrico tras liberar la contracción isométrica. Asimismo, la interferencia de $60\,\mathrm{Hz}$ en el ECG crudo de \texttt{SUJ02} (E2/E3), pese a operar con batería, ilustra la sensibilidad del AD8232 ante desbalance de impedancias de electrodo~\cite{pallas2006}, resuelta por el filtrado digital fase cero $0.5\text{--}35\,\mathrm{Hz}$.
+
+\section{Conclusiones}
+
+Se validó un sistema autónomo Dual-PPG~+~ECG basado en ESP32 con adquisición síncrona a $1000\,\mathrm{Hz}$ (ECG) y $400\,\mathrm{Hz}$ por interrupción en buses $\mathrm{I}^2\mathrm{C}$ independientes, logrando cero pérdidas de muestras, $18/18$ registros aceptados ($\mathrm{SNR}_{\mathrm{PPG}} \in [30.15,\,49.77]\,\mathrm{dB}$) y $93.1\%$ de retención trazable de latidos. La elevación pasiva de piernas demostró el desacoplo de $\mathrm{PEP}$ mediante el acortamiento significativo de $\mathrm{PAT}_{\mathrm{oreja}}$ en todos los voluntarios ($-5.69 \pm 4.12\,\mathrm{ms}$, $p = 0.0195$) cancelado en modo común por $\Delta\mathrm{PTT}_{\mathrm{dual}}$ ($p = 0.2286$). La comparativa de los ocho modelos OLS evidenció que la calibración individual ($M = 3$) alcanza $\mathrm{RMSE} = 1.26\text{--}3.18\,\mathrm{mmHg}$, mientras un modelo poblacional sin calibración por sujeto ($M = 18$) resulta insuficiente ($7.56\text{--}8.50\,\mathrm{mmHg}$, $p > 0.05$). Como trabajo futuro se propone controlar la fuerza de contacto auricular, emplear maniobras presoras estacionarias de mayor amplitud y ampliar los puntos de calibración intra-sujeto.
+
+\begin{thebibliography}{10}
+
+\bibitem{webster2010}
+J.~G. Webster, \textit{Medical Instrumentation: Application and Design}, 4th ed. Hoboken, NJ, USA: Wiley, 2010.
+
+\bibitem{khandpur2014}
+R.~S. Khandpur, \textit{Handbook of Biomedical Instrumentation}, 3rd ed. New Delhi, India: McGraw-Hill Education, 2014.
+
+\bibitem{mukkamala2015}
+R.~Mukkamala \textit{et al.}, ``Toward ubiquitous blood pressure monitoring via pulse transit time: Theory and practice,'' \textit{IEEE Trans. Biomed. Eng.}, vol. 62, no. 8, pp. 1879--1901, Aug. 2015.
+
+\bibitem{pallas2006}
+R.~Pallàs-Areny, \textit{Instrumentos Electrónicos Básicos}. Barcelona, España: Marcombo, 2006.
+
+\bibitem{franco1998}
+S.~Franco, \textit{Design with Operational Amplifiers and Analog Integrated Circuits}, 2nd ed. New York, NY, USA: McGraw-Hill, 1998.
+
+\bibitem{akay2006}
+M.~Akay, Ed., \textit{Wiley Encyclopedia of Biomedical Engineering}. Hoboken, NJ, USA: Wiley, 2006.
+
+\bibitem{max30102_ds}
+Maxim Integrated / Analog Devices, ``MAX30102: High-Sensitivity Pulse Oximeter and Heart-Rate Sensor,'' Datasheet, Rev.~1, 2018.
+
+\bibitem{ad8232_ds}
+Analog Devices, ``AD8232: Single-Lead, Heart Rate Monitor Front End,'' Datasheet, Rev.~D, 2020.
+
+\bibitem{esp32_ds}
+Espressif Systems, ``ESP32 Series Datasheet,'' Ver.~4.6, 2024.
+
+\bibitem{repo_acm}
+A.~Carbonell Montaño, ``ProyectoFinal-DualPPG-PresionArterial-ACM,'' GitHub, 2026. [En línea]. Disponible: \url{https://github.com/aleixscarbo/ProyectoFinal-DualPPG-PresionArterial-ACM}
+
+\end{thebibliography}
+
+\end{document}
