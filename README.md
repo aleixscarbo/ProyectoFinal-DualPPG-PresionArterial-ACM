@@ -9,6 +9,14 @@ Repositorio técnico y base de datos experimental del proyecto final de **Instru
 
 ---
 
+## Accesos Rápidos
+
+* **Reporte técnico (PDF):** [Articulo_IEEE_ProyectoFinal_ACM.pdf](Reporte/Articulo_IEEE_ProyectoFinal_ACM.pdf) — artículo IEEE (5 páginas, doble columna).
+* **Carpeta de figuras (300 dpi):** [Resultados_ProyectoFinal/Figuras_300dpi/](Resultados_ProyectoFinal/Figuras_300dpi/) — 6 gráficas generadas en MATLAB.
+* **Carpeta de fotografías (Google Drive):** [Ver fotografías del proyecto](PEGAR_AQUI_TU_LINK_DE_GOOGLE_DRIVE) — evidencias experimentales alojadas en Google Drive.
+
+---
+
 ## 1. Objetivo
 
 Implementar un sistema autónomo de adquisición simultánea de electrocardiografía (ECG) y fotopletismografía diferencial en dos sitios vasculares (`ECG + PPG_oreja + PPG_dedo`) basado en ESP32, evaluar el desacoplo hemodinámico entre el Tiempo de Llegada del Pulso (PAT<sub>dedo</sub>) y el Tiempo de Tránsito del Pulso diferencial (ΔPTT<sub>dual</sub>) frente a maniobras de precarga (elevación pasiva de piernas) y presoras (prensión manual isométrica), y comparar el desempeño de ocho modelos de regresión por mínimos cuadrados ordinarios (OLS) para estimar presión arterial sistólica (SBP) y diastólica (DBP) frente a un esfigmomanómetro oscilométrico de referencia (*N* = 6 voluntarios, *M* = 18 pares de puntos).
