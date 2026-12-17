@@ -1,0 +1,28 @@
+# Archivos temporales de MATLAB y salidas binarias pesadas regenerables
+*.asv
+*.m~
+Resultados_ProyectoFinal/Resultados_Lote_ProyectoFinal.mat
+
+# Archivos temporales del sistema operativo y de Office
+Thumbs.db
+desktop.ini
+.DS_Store
+~$*.xlsx
+
+# Archivos auxiliares de compilación LaTeX (Parte 4B - Artículo IEEE)
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+*.bbl
+*.blg
+*.nav
+*.snm
+
+# Protección de privacidad: nunca subir cartas de consentimiento firmadas ni fotos clínicas
+*CONSENTIMIENTO*
+*consentimiento*
+*Consentimiento*
