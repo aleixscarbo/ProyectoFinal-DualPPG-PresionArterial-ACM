@@ -13,7 +13,7 @@ Repositorio técnico y base de datos experimental del proyecto final de **Instru
 
 * **Reporte técnico (PDF):** [Articulo_IEEE_ProyectoFinal_ACM.pdf](Reporte/Articulo_IEEE_ProyectoFinal_ACM.pdf) — artículo IEEE (5 páginas, doble columna).
 * **Carpeta de figuras (300 dpi):** [Resultados_ProyectoFinal/Figuras_300dpi/](Resultados_ProyectoFinal/Figuras_300dpi/) — 6 gráficas generadas en MATLAB.
-* **Carpeta de fotografías (Google Drive):** [Ver fotografías del proyecto](PEGAR_AQUI_TU_LINK_DE_GOOGLE_DRIVE) — evidencias experimentales alojadas en Google Drive.
+* **Carpeta de fotografías (Google Drive):** [Ver fotografías del proyecto](https://drive.google.com/drive/folders/1BoH4XvSg39SHT6GrXSq052DQVRTTSrk3?usp=sharing) — evidencias experimentales alojadas en Google Drive.
 
 ---
 
